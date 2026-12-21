@@ -169,7 +169,6 @@ leg L, leg R) with per-frame matrix updates — 50 people cost 4 draw calls.
 
 - [x] M1 — Scaffold: renderer, camera, controls, sky dome, sun cycle, ground + roads (runnable day/night scene)
 - [x] M2 — Gears: procedural gear geometry, L1/L2 meshing rings, clock tower stack, correct rolling motion
-- [ ] M2 — Gears: procedural gear geometry, L1/L2 meshing rings, clock tower stack, correct rolling motion
 - [x] M3 — Motion: L1 walkways + stalls ride the gears; belt conveyor (lateral); rack-and-pinion lifts (vertical)
 - [x] M4 — City life: shops with signs, people (instanced), cars under the canopy, tram loop
 - [x] M5 — Nightlife: neon emissive signs, street lamps, headlights, stars, moon, night lighting schedule
