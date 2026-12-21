@@ -54,6 +54,25 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// ============================ M6: IBL environment + bloom composer ============================
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// IBL: procedural room environment -> believable metal response, no HDR download
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// composer: render pass + bloom (strength follows the night factor)
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 0.85);
+composer.addPass(bloom);
+
+// hook into the existing per-frame env update & resize
+function setBloom(nf) { bloom.strength = 0.25 + nf * 0.75; } // day 0.25 -> night 1.0
+
 // ============================ config & state ============================
 const DAY_PERIOD = 90;            // seconds per full day at 1x
 let dayT = 0.32;                  // 0 = midnight, start ~07:41 morning
@@ -671,6 +690,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
 });
 
 // ============================ day/night evaluation ============================
@@ -707,6 +727,8 @@ function updateEnvironment() {
   skyUniforms.sunI.value = dl + nf * 0.15;
 
   hemi.intensity = 0.25 + 0.75 * dl;
+  scene.environmentIntensity = 0.15 + 0.85 * dl; // IBL fades with daylight
+  setBloom(nf);
   scene.fog.color.copy(skyUniforms.horizonColor.value);
   stars.material.opacity = nf * 0.9;
 
@@ -738,7 +760,7 @@ function tick() {
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
   updateEnvironment();
   controls.update();
-  renderer.render(scene, camera);
+  composer.render();
 }
 tick();
 </script>
