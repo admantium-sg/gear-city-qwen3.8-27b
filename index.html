@@ -57,6 +57,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // ============================ config & state ============================
 const DAY_PERIOD = 90;            // seconds per full day at 1x
 let dayT = 0.32;                  // 0 = midnight, start ~07:41 morning
+let worldT = 0;                   // accumulated sim time for gear spin
 let paused = false;
 let speedIdx = 1;
 const SPEEDS = [ { label: 'pause', mult: 0 }, { label: '1×', mult: 1 }, { label: '4×', mult: 4 }, { label: '16×', mult: 16 } ];
@@ -190,6 +191,110 @@ ring(30.45, 30.7, 0x8a8f96, 0.4, 0.8);      // tram rail outer
   scene.add(dashes);
 }
 
+// ============================ gears (M2) ============================
+// Decorative flat discs: positions/radii as spec'd, neighbours counter-spin at
+// ratio-based speeds — no geometric meshing attempted.
+const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24b, metalness: 0.85, roughness: 0.38 });
+const steel = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.85, roughness: 0.30 });
+const copper = new THREE.MeshStandardMaterial({ color: 0xb0623a, metalness: 0.85, roughness: 0.42 });
+const ironM = new THREE.MeshStandardMaterial({ color: 0x5c6167, metalness: 0.85, roughness: 0.5 });
+
+function gearShape(N, Rtip, h) {
+  const s = new THREE.Shape();
+  const p = (Math.PI * 2) / N, Rr = Rtip - h;
+  for (let i = 0; i < N; i++) {
+    const a = i * p;
+    if (i === 0) s.moveTo(Rtip * Math.cos(a - 0.22 * p), Rtip * Math.sin(a - 0.22 * p));
+    s.absarc(0, 0, Rtip, a - 0.22 * p, a + 0.22 * p, false);            // tip arc
+    s.lineTo(Rr * Math.cos(a + 0.38 * p), Rr * Math.sin(a + 0.38 * p)); // flank down
+    s.absarc(0, 0, Rr, a + 0.38 * p, a + 0.62 * p, false);              // root gap
+    s.lineTo(Rtip * Math.cos(a + p - 0.22 * p), Rtip * Math.sin(a + p - 0.22 * p)); // flank up
+  }
+  s.closePath();
+  return s;
+}
+
+function gearMesh(N, Rtip, h, width, mat) {
+  const shape = gearShape(N, Rtip, h);
+  if (Rtip >= 4) { // large gears: bore + spoke holes so sky shows through
+    const bore = new THREE.Path(); bore.absarc(0, 0, Rtip * 0.12, 0, Math.PI * 2, true);
+    shape.holes.push(bore);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.3;
+      const hole = new THREE.Path();
+      hole.absarc(Math.cos(a) * Rtip * 0.5, Math.sin(a) * Rtip * 0.5, Rtip * 0.16, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    }
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1, curveSegments: 3 });
+  geo.rotateX(-Math.PI / 2); // lay flat: extrusion axis becomes +Y
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+const gears = []; // { m, w } — spin in rad/s at 1x
+function addGear(mesh, omega) { gears.push({ m: mesh, w: omega }); scene.add(mesh); return mesh; }
+
+// L1 market ring: 8 platform gears on D=21, idlers between them (N ratio 40:20 -> 2x speed)
+const W1 = 0.045;
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2;
+  const g = gearMesh(40, 6.5, 0.7, 0.9, i % 2 ? steel : brass);
+  g.position.set(Math.cos(a) * 10.5, 6.55, Math.sin(a) * 10.5); // y=7 centre
+  addGear(g, (i % 2 ? -1 : 1) * W1);
+}
+for (let i = 0; i < 8; i++) {
+  const a = ((i + 0.5) / 8) * Math.PI * 2;
+  const g = gearMesh(20, 3.25, 0.5, 0.6, copper);
+  g.position.set(Math.cos(a) * 6.9, 6.7, Math.sin(a) * 6.9); // D≈13.8
+  addGear(g, -2 * (i % 2 ? -1 : 1) * W1); // opposite spin to platform gear i
+}
+
+// L2 sky ring: 12 gears on D=24, neighbours counter-rotate
+const W2 = 0.035;
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2;
+  const g = gearMesh(36, 6.2, 0.65, 0.7, i % 2 ? ironM : steel);
+  g.position.set(Math.cos(a) * 12, 15.65, Math.sin(a) * 12); // y=16 centre
+  addGear(g, (i % 2 ? -1 : 1) * W2);
+}
+
+// clock tower: coaxial stack on one shaft — rigid body, whole stack spins together
+const Wc = 0.12;
+[[30, 5, 4], [21, 3.5, 7], [14, 2.3, 10]].forEach(([N, R, y]) => {
+  const g = gearMesh(N, R, R * 0.16, 0.8, brass);
+  g.position.set(0, y - 0.4, 0);
+  addGear(g, Wc);
+});
+const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 12, 16), steel);
+shaft.position.y = 6; shaft.castShadow = true;
+scene.add(shaft);
+
+// canvas clock face + hands showing city time
+const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = 256;
+{
+  const c = faceCv.getContext('2d');
+  c.fillStyle = '#14181f'; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill();
+  c.strokeStyle = '#c9a24b'; c.lineWidth = 6; c.stroke();
+  c.fillStyle = '#e8edf5'; c.font = 'bold 30px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let n = 1; n <= 12; n++) {
+    const a = (n / 12) * Math.PI * 2;
+    c.fillText(String(n), 128 + Math.sin(a) * 95, 128 - Math.cos(a) * 95);
+  }
+}
+const faceTex = new THREE.CanvasTexture(faceCv); faceTex.colorSpace = THREE.SRGBColorSpace;
+const face = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 }));
+face.rotation.x = -Math.PI / 2; face.position.y = 12.05; face.receiveShadow = true;
+scene.add(face);
+const clockHands = new THREE.Group(); clockHands.position.y = 12.08; scene.add(clockHands);
+function handMesh(len, w) {
+  const g = new THREE.BoxGeometry(w, 0.05, len); g.translate(0, 0, len / 2);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf2f5fa }));
+}
+const hourHand = handMesh(1.2, 0.2), minHand = handMesh(1.8, 0.12);
+clockHands.add(hourHand, minHand);
+
 // ============================ HUD & input ============================
 const clockEl = document.getElementById('clock');
 const speedsEl = document.getElementById('speeds');
@@ -269,7 +374,14 @@ const clock = new THREE.Clock();
 function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (!paused) dayT = (dayT + (dt / DAY_PERIOD) * SPEEDS[speedIdx].mult) % 1;
+  if (!paused) {
+    dayT = (dayT + (dt / DAY_PERIOD) * SPEEDS[speedIdx].mult) % 1;
+    worldT += dt * SPEEDS[speedIdx].mult;
+  }
+  for (const g of gears) g.m.rotation.y = g.w * worldT;
+  const hours = dayT * 24;
+  minHand.rotation.y = (hours % 1) * Math.PI * 2;
+  hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
   updateEnvironment();
   controls.update();
   renderer.render(scene, camera);
