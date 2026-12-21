@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gear City</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e16; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; top: 14px; left: 14px; z-index: 10;
+    font-family: ui-sans-serif, system-ui, sans-serif; color: #e8edf5;
+    background: rgba(10, 14, 22, .55); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,.14); border-radius: 12px;
+    padding: 10px 14px; user-select: none; min-width: 170px;
+  }
+  #hud h1 { margin: 0; font-size: 15px; letter-spacing: .22em; font-weight: 700; }
+  #clock { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+  .row { display: flex; gap: 6px; }
+  button {
+    font: inherit; font-size: 12px; color: #e8edf5; cursor: pointer;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 7px; padding: 3px 9px;
+  }
+  button.on { background: rgba(120,170,255,.30); border-color: rgba(140,190,255,.5); }
+  #hint {
+    position: fixed; right: 14px; bottom: 12px; z-index: 10;
+    font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11.5px; color: rgba(232,237,245,.65);
+    background: rgba(10,14,22,.45); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,.10); border-radius: 9px; padding: 6px 10px;
+  }
+  #nogl { position: fixed; inset: 0; display: none; place-items: center; color: #fff; font-family: system-ui; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <h1>GEAR CITY</h1>
+  <div id="clock">--:--</div>
+  <div class="row" id="speeds"></div>
+</div>
+<div id="hint">drag orbit · scroll zoom · space pause · [ ] speed · 1/2/3 cameras</div>
+<div id="nogl"><div>WebGL is not available in this browser.</div></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ============================ config & state ============================
+const DAY_PERIOD = 90;            // seconds per full day at 1x
+let dayT = 0.32;                  // 0 = midnight, start ~07:41 morning
+let paused = false;
+let speedIdx = 1;
+const SPEEDS = [ { label: 'pause', mult: 0 }, { label: '1×', mult: 1 }, { label: '4×', mult: 4 }, { label: '16×', mult: 16 } ];
+
+// ============================ renderer / scene ============================
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  document.getElementById('nogl').style.display = 'grid';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfe8f5, 70, 240);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 900);
+camera.position.set(55, 38, 55);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 8, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 12;
+controls.maxDistance = 160;
+controls.maxPolarAngle = 1.45;
+
+// ============================ sky, stars, sun & moon ============================
+const skyUniforms = {
+  topColor:     { value: new THREE.Color(0x3a6fc4) },
+  horizonColor: { value: new THREE.Color(0xcfe8f5) },
+  duskColor:    { value: new THREE.Color(0xff9a4d) },
+  sunDir:       { value: new THREE.Vector3(0, 1, 0) },
+  duskF:        { value: 0 },
+  sunI:         { value: 0 },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(420, 32, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform vec3 topColor, horizonColor, duskColor, sunDir;
+      uniform float duskF, sunI;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = pow(clamp(d.y, 0.0, 1.0), 0.55);
+        vec3 col = mix(horizonColor, topColor, h);
+        col = mix(col, duskColor, duskF * (1.0 - h) * 0.85);
+        float s = max(dot(d, normalize(sunDir)), 0.0);
+        col += vec3(1.0, 0.9, 0.7) * (pow(s, 350.0) * 1.6 + pow(s, 10.0) * 0.25) * sunI;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  })
+);
+scene.add(sky);
+
+// stars
+const starPos = [];
+for (let i = 0; i < 1500; i++) {
+  const a = Math.random() * Math.PI * 2, e = Math.acos(Math.random() * 0.92 + 0.08);
+  starPos.push(400 * Math.sin(e) * Math.cos(a), 400 * Math.cos(e), 400 * Math.sin(e) * Math.sin(a));
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+scene.add(stars);
+
+// sun & moon
+const sun = new THREE.DirectionalLight(0xffffff, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 10, far: 260 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.8;
+scene.add(sun, sun.target);
+const moonLight = new THREE.DirectionalLight(0x8fa8ff, 0);
+scene.add(moonLight, moonLight.target);
+const hemi = new THREE.HemisphereLight(0xbcd6f0, 0x3a3a38, 0.9);
+scene.add(hemi);
+
+// moon disc (glows via emissive + bloom later)
+const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8eeff }));
+moonMesh.material.fog = false;
+scene.add(moonMesh);
+
+// ============================ ground & roads ============================
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.95, metalness: 0 });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 96), groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function ring(rIn, rOut, color, rough = 0.9, metal = 0) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 128), new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.02;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+ring(12.5, 16.5, 0x4a4e53, 0.92);            // inner promenade
+ring(24.5, 27.5, 0x33373c, 0.85);           // ring road
+ring(31.0, 34.5, 0x55585c, 0.92);           // outer sidewalk
+ring(29.85, 30.1, 0x8a8f96, 0.4, 0.8);      // tram rail inner
+ring(30.45, 30.7, 0x8a8f96, 0.4, 0.8);      // tram rail outer
+
+// road centre dashes
+{
+  const dashGeo = new THREE.BoxGeometry(1.6, 0.02, 0.25);
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0xbfc4c9, roughness: 0.7 });
+  const dashes = new THREE.InstancedMesh(dashGeo, dashMat, 24);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    d.position.set(26 * Math.cos(a), 0.03, 26 * Math.sin(a));
+    d.rotation.y = -a;
+    d.updateMatrix();
+    dashes.setMatrixAt(i, d.matrix);
+  }
+  scene.add(dashes);
+}
+
+// ============================ HUD & input ============================
+const clockEl = document.getElementById('clock');
+const speedsEl = document.getElementById('speeds');
+SPEEDS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.textContent = s.label;
+  b.onclick = () => { speedIdx = i; syncSpeedUI(); };
+  speedsEl.appendChild(b);
+});
+function syncSpeedUI() { [...speedsEl.children].forEach((b, i) => b.classList.toggle('on', i === speedIdx)); }
+syncSpeedUI();
+
+const PRESETS = [
+  { pos: [55, 38, 55], tgt: [0, 8, 0] },     // 1 overview
+  { pos: [16.5, 2.4, -16.5], tgt: [0, 7, 0] }, // 2 street level
+  { pos: [0, 95, 0.01], tgt: [0, 0, 0] },   // 3 top-down
+];
+addEventListener('keydown', (ev) => {
+  if (ev.code === 'Space') { paused = !paused; ev.preventDefault(); }
+  else if (ev.key === '[') { speedIdx = Math.max(0, speedIdx - 1); syncSpeedUI(); }
+  else if (ev.key === ']') { speedIdx = Math.min(SPEEDS.length - 1, speedIdx + 1); syncSpeedUI(); }
+  else if (ev.key >= '1' && ev.key <= '3') {
+    const p = PRESETS[+ev.key - 1];
+    camera.position.set(...p.pos); controls.target.set(...p.tgt);
+  }
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ============================ day/night evaluation ============================
+const _sunDir = new THREE.Vector3(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function daylightFactor(e) { return THREE.MathUtils.smoothstep(e, -0.08, 0.15); }
+function nightFactor(e) { return THREE.MathUtils.smoothstep(-e, 0.06, 0.12); }
+
+function updateEnvironment() {
+  const e = Math.sin(2 * Math.PI * (dayT - 0.25));   // sun elevation -1..1 (t=0 midnight)
+  const dl = daylightFactor(e), nf = nightFactor(e);
+  const duskF = THREE.MathUtils.clamp(1 - Math.abs(e) / 0.25, 0, 1);
+
+  // sun position
+  const el = Math.asin(THREE.MathUtils.clamp(e * 0.88, -1, 1)), az = THREE.MathUtils.degToRad(35);
+  _sunDir.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  sun.position.copy(_sunDir).multiplyScalar(90);
+  sun.intensity = 3.2 * dl;
+  sun.color.copy(_c1.set(0xffffff)).lerp(_c2.set(0xffb36b), THREE.MathUtils.clamp(1 - e / 0.5, 0, 1) * dl);
+
+  // moon opposite the sun
+  const elM = Math.asin(THREE.MathUtils.clamp(-e * 0.88, -1, 1));
+  moonLight.position.set(-Math.cos(elM) * Math.cos(az), Math.sin(elM), -Math.cos(elM) * Math.sin(az)).multiplyScalar(90);
+  moonLight.intensity = 0.35 * nf;
+  moonMesh.position.copy(moonLight.position).normalize().multiplyScalar(380);
+  moonMesh.visible = nf > 0.02 && elM > -0.1;
+
+  // sky colours: day <-> night, dusk band near horizon
+  const dayTop = _c1.set(0x3a6fc4), nightTop = new THREE.Color(0x050a18);
+  const dayHor = new THREE.Color(0xcfe8f5), nightHor = new THREE.Color(0x101c33);
+  skyUniforms.topColor.value.copy(nightTop).lerp(dayTop, dl);
+  skyUniforms.horizonColor.value.copy(nightHor).lerp(dayHor, dl);
+  skyUniforms.duskF.value = duskF;
+  skyUniforms.sunDir.value.copy(_sunDir);
+  skyUniforms.sunI.value = dl + nf * 0.15;
+
+  hemi.intensity = 0.25 + 0.75 * dl;
+  scene.fog.color.copy(skyUniforms.horizonColor.value);
+  stars.material.opacity = nf * 0.9;
+
+  // clock
+  const hours = dayT * 24, hh = Math.floor(hours), mm = Math.floor((hours % 1) * 60);
+  clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${dl > nf ? '☀' : '☾'}`;
+}
+
+// ============================ animate ============================
+const clock = new THREE.Clock();
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (!paused) dayT = (dayT + (dt / DAY_PERIOD) * SPEEDS[speedIdx].mult) % 1;
+  updateEnvironment();
+  controls.update();
+  renderer.render(scene, camera);
+}
+tick();
+</script>
+</body>
+</html>
