@@ -171,6 +171,6 @@ leg L, leg R) with per-frame matrix updates — 50 people cost 4 draw calls.
 - [x] M2 — Gears: procedural gear geometry, L1/L2 meshing rings, clock tower stack, correct rolling motion
 - [ ] M2 — Gears: procedural gear geometry, L1/L2 meshing rings, clock tower stack, correct rolling motion
 - [x] M3 — Motion: L1 walkways + stalls ride the gears; belt conveyor (lateral); rack-and-pinion lifts (vertical)
-- [ ] M4 — City life: shops with signs, people (instanced), cars under the canopy, tram loop
+- [x] M4 — City life: shops with signs, people (instanced), cars under the canopy, tram loop
 - [ ] M5 — Nightlife: neon emissive signs, street lamps, headlights, stars, moon, night lighting schedule
 - [ ] M6 — Photorealism: IBL environment, ACES/bloom/fog tuning, final camera presets & HUD polish

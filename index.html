@@ -452,6 +452,164 @@ function updateMotion(t, dt) {
   }
 }
 
+const shops = [];
+
+// ============================ M4: shops, people & vehicles ============================
+const SHOPS = ['GEAR & CO', 'OIL BAR', 'SPROCKET CAFE', 'CLOCKWORK', 'PISTON PIZZA', 'COG BOOKS', 'VALVE VINYL', 'AXLE ALLEY', 'TORQUE TAVERN', 'RIVET ROAST'];
+const NEON = [0xff5a4d, 0x4dc3ff, 0x7dff8a, 0xffd24d, 0xc58aff];
+
+function signTexture(name, neon) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#10141c'; c.fillRect(0, 0, 512, 192);
+  c.strokeStyle = `#${neon.toString(16).padStart(6, '0')}`; c.lineWidth = 10; c.strokeRect(8, 8, 496, 176);
+  c.fillStyle = `#${neon.toString(16).padStart(6, '0')}`;
+  c.font = 'bold 72px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = c.fillStyle; c.shadowBlur = 24;
+  c.fillText(name, 256, 96);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return { tex, cv };
+}
+
+// --- 10 ground shops on the D≈17 ring, facing the centre ---
+for (let i = 0; i < SHOPS.length; i++) {
+  const a = (i / SHOPS.length) * Math.PI * 2 + 0.15;
+  const x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+  const neon = NEON[i % NEON.length];
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.lookAt(0, 0, 0); scene.add(grp);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.2, 3), new THREE.MeshStandardMaterial({ color: 0x8d97a3, roughness: 0.8 }));
+  body.position.y = 1.6; body.castShadow = true; grp.add(body);
+
+  const awn = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.25, 1.4), new THREE.MeshStandardMaterial({ color: neon, roughness: 0.7 }));
+  awn.position.set(0, 2.9, -1.5); grp.add(awn);
+
+  // warm window (glows at night)
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x2a2418, emissive: 0xffc37a, emissiveIntensity: 0, roughness: 0.5 });
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), winMat);
+  win.position.set(0, 1.5, -1.52); grp.add(win);
+
+  // canvas sign above the awning — doubles as emissiveMap at night
+  const { tex } = signTexture(SHOPS[i], neon);
+  const signMat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.6 });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), signMat);
+  sign.position.set(0, 3.9, -1.55); grp.add(sign);
+
+  shops.push({ winMat, signMat, neon: new THREE.Color(neon) });
+}
+
+// --- people: four InstancedMesh (bodies, heads, leg L, leg R) ---
+const PEOPLE = [
+  { n: 12, r: 7.25, y: 0,   speed: 0.9, dir: 1 },    // promenade walkers D=14.5
+  { n: 14, r: 9.75, y: 0,   speed: 0.5, dir: -1 },   // shopfront browsers D=19.5
+  { n: 12, r: 16.25, y: 0,  speed: 0.8, dir: 1 },    // outer sidewalk D=32.5
+  { n: 8,  gearIdx: [0, 2, 4, 6, 8, 10, 12, 14], y: 7.05, speed: 0.4, ride: true }, // L1 platform riders
+  { n: 6,  r: 12, y: 14,    speed: 0.7, dir: -1 },   // sky-ring walkers on the L2 walkway
+];
+const people = [];
+for (const grp of PEOPLE) for (let i = 0; i < grp.n; i++) {
+  const phase = Math.random() * Math.PI * 2;
+  const a0 = Math.random() * Math.PI * 2;
+  const coat = new THREE.Color().setHSL(Math.random(), 0.5, 0.45);
+  people.push({ ...grp, i, phase, a0, coat });
+}
+
+const bodyGeo = new THREE.CapsuleGeometry(0.22, 0.55, 3, 8);
+const headGeo = new THREE.SphereGeometry(0.16, 10, 8);
+const legGeo = new THREE.BoxGeometry(0.14, 0.55, 0.16); legGeo.translate(0, -0.275, 0);
+const bodyMesh = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), people.length);
+const headMesh = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ color: 0xd9b38c, roughness: 0.6 }), people.length);
+const legL = new THREE.InstancedMesh(legGeo, new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.9 }), people.length);
+const legR = new THREE.InstancedMesh(legGeo, new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.9 }), people.length);
+for (const m of [bodyMesh, headMesh, legL, legR]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _ps = new THREE.Vector3(1, 1, 1), _pv = new THREE.Vector3();
+
+function updatePeople(t) {
+  people.forEach((p, idx) => {
+    let px, py, pz, face;
+    if (p.ride) {
+      // parented to L1 platform gear i: local offset rotates with the gear
+      const g = gears[2 * p.gearIdx[p.i]].m;
+      const la = p.a0 + t * 0.3; // walk in place on the rotating platform
+      px = Math.cos(la) * 3.5; pz = Math.sin(la) * 3.5; py = 0.5;
+      _pv.set(px, py, pz).applyMatrix4(g.matrixWorld);
+      face = la + Math.PI / 2;
+    } else {
+      const a = p.a0 + t * p.speed * (p.dir ?? 1) * 0.12;
+      px = Math.cos(a) * p.r; pz = Math.sin(a) * p.r; py = p.y;
+      face = -a + (p.dir > 0 ? 0 : Math.PI);
+    }
+    const swing = Math.sin(t * 6 + p.phase) * 0.5; // walk cycle
+    _pq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), face);
+
+    _pv.set(px, py + 0.75, pz); _pm.compose(_pv, _pq, _ps); bodyMesh.setMatrixAt(idx, _pm.clone());
+    _pv.set(px, py + 1.28, pz); _pm.compose(_pv, _pq, _ps); headMesh.setMatrixAt(idx, _pm.clone());
+
+    const lq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), swing);
+    const rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -swing);
+    _pv.set(px, py + 0.5, pz);
+    const qL = new THREE.Quaternion().multiplyQuaternions(_pq, lq);
+    const qR = new THREE.Quaternion().multiplyQuaternions(_pq, rq);
+    _pm.compose(_pv, qL, _ps); legL.setMatrixAt(idx, _pm.clone());
+    _pm.compose(_pv, qR, _ps); legR.setMatrixAt(idx, _pm.clone());
+
+    // per-instance coat colour on the body only
+    if (!bodyMesh.instanceColor) { bodyMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(people.length * 3), 3); }
+    bodyMesh.instanceColor.setXYZ(idx, p.coat.r, p.coat.g, p.coat.b);
+  });
+  for (const m of [bodyMesh, headMesh, legL, legR]) m.instanceMatrix.needsUpdate = true;
+  if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+}
+
+// --- cars (5) on the ring road D=26, under the L1 canopy ---
+const CARS = 5;
+const cars = [];
+for (let i = 0; i < CARS; i++) {
+  const paint = new THREE.Color().setHSL(Math.random(), 0.6, 0.5);
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 1.3), new THREE.MeshStandardMaterial({ color: paint, roughness: 0.4, metalness: 0.3 }));
+  body.position.y = 0.55; body.castShadow = true; g.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.2), new THREE.MeshStandardMaterial({ color: paint, roughness: 0.3, metalness: 0.4 }));
+  cabin.position.set(-0.1, 1.1, 0); g.add(cabin);
+  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.3, 12); wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.9 });
+  for (const [x, z] of [[-0.85, 0.7], [-0.85, -0.7], [0.85, 0.7], [0.85, -0.7]]) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(x, 0.32, z); g.add(w);
+  }
+  // emissive headlights — switch on at night
+  const hlMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0 });
+  for (const z of [0.45, -0.45]) {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.3), hlMat);
+    h.position.set(1.3, 0.6, z); g.add(h);
+  }
+  scene.add(g); cars.push({ g, a: (i / CARS) * Math.PI * 2, speed: 0.10 + i * 0.004, hlMat });
+}
+
+// --- tram: 3 segments on the D=30 loop ---
+const tram = new THREE.Group();
+{
+  const tMat = new THREE.MeshStandardMaterial({ color: 0x2e6fb8, roughness: 0.35, metalness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe4ff, roughness: 0.1, metalness: 0.9, envMapIntensity: 2 });
+  for (let s = 0; s < 3; s++) {
+    const car = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.4, 2.6), tMat); body.position.y = 1.5; body.castShadow = true; car.add(body);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.1, 2.7), glassMat); glass.position.set(0, 1.9, 0); car.add(glass);
+    tram.add(car); tram.children[s].position.x = s * 5.8;
+  }
+}
+scene.add(tram);
+
+function updateVehicles(t) {
+  for (const c of cars) {
+    const a = c.a + t * c.speed;
+    c.g.position.set(Math.cos(a) * 26, 0, Math.sin(a) * 26);
+    c.g.rotation.y = -a + Math.PI / 2; // face along the circle (counter-clockwise)
+  }
+  const ta = t * 0.05; // slow tram loop
+  tram.position.set(Math.cos(ta) * 30, 0, Math.sin(ta) * 30);
+  tram.rotation.y = -ta + Math.PI / 2;
+}
+
 // ============================ HUD & input ============================
 const clockEl = document.getElementById('clock');
 const speedsEl = document.getElementById('speeds');
@@ -521,6 +679,10 @@ function updateEnvironment() {
   scene.fog.color.copy(skyUniforms.horizonColor.value);
   stars.material.opacity = nf * 0.9;
 
+  // nightlife: shop windows & neon signs ramp with nightfall; car headlights on at night
+  for (const s of shops) { s.winMat.emissiveIntensity = nf * 1.6; s.signMat.emissiveIntensity = 0.15 + nf * 2.05; }
+  for (const c of cars) c.hlMat.emissiveIntensity = nf * 3;
+
   // clock
   const hours = dayT * 24, hh = Math.floor(hours), mm = Math.floor((hours % 1) * 60);
   clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${dl > nf ? '☀' : '☾'}`;
@@ -537,6 +699,8 @@ function tick() {
   }
   for (const g of gears) g.m.rotation.y = g.w * worldT;
   updateMotion(worldT, dt);
+  updatePeople(worldT);
+  updateVehicles(worldT);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
