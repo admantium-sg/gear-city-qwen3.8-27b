@@ -80,3 +80,96 @@ child from its parent — one pass, no physics.
 | clock tower | coaxial stack N=30/21/14 on one shaft | rigid compound body | whole stack spins, clock hands show city time |
 | lift pinions | N=24 R=1.6 pinion per tower | rack pitch = π·m/2 tooth spacing ✓ | pinion spin ⇄ rack translation (vertical motion) |
 | conveyor pinions | N=30 R=2 at both belt ends | same module as belt teeth ✓ | pinion spin ⇄ belt slide (lateral motion) |
+
+## 5. City life
+
+### 5.1 People (~50)
+
+Stylized-but-PBR figures: capsule body (varied coat colours), sphere head, two swinging
+box legs (walk phase per person). Rendered as **four `InstancedMesh`** (bodies, heads,
+leg L, leg R) with per-frame matrix updates — 50 people cost 4 draw calls.
+
+| Group | Where | Count | Behaviour |
+|-------|-------|-------|-----------|
+| promenade walkers | circle D=14.5 | 12 | stroll, both directions |
+| shopfront browsers | ring D=19.5 | 14 | slow wander along the shop frontage |
+| outer sidewalk | circle D=32.5 | 12 | stroll past the tram loop |
+| platform riders | parented to L1 platform gears | 8 | ride the rotating market ring, walk in place |
+| sky-ring walkers | static walkway at y=14 | 6 | stroll above the traffic |
+| conveyor / lift riders | parented to belt & lift platform | 6 | ride the lateral/vertical transport |
+
+### 5.2 Vehicles
+
+- **Cars (5)** on the ring road D=26 — drive *under* the L1 gear canopy; box body + cabin
+  + 4 wheels, varied paint, emissive headlights that switch on at night.
+- **Tram (1×3 segments)** on the D=30 loop, slow, big windows with high envMapIntensity.
+
+### 5.3 Shops & stalls
+
+- **10 ground shops** on the D≈17 ring, facing the centre: box body, coloured awning,
+  warm glowing window at night, canvas-texture sign (name + neon colour). Names:
+  GEAR & CO, OIL BAR, SPROCKET CAFE, CLOCKWORK, PISTON PIZZA, COG BOOKS, VALVE VINYL,
+  AXLE ALLEY, TORQUE TAVERN, RIVET ROAST.
+- **8 market stalls** parented to the L1 platform gears — they circle the city with the
+  gear beneath them (lateral motion you can watch).
+
+### 5.4 Nightlife
+
+- Neon signs: sign textures double as `emissiveMap`; emissive intensity ramps 0.15 → 2.2
+  with nightfall so bloom makes them glow.
+- Street lamps (12, D=31.5): pole + emissive head; real `PointLight` fades in after dusk
+  (no shadow casting — cheap and enough).
+- Shop windows & stall interiors warm-glow at night; car headlights on; stars fade in;
+  moon rises opposite the sun; bloom strength follows the night factor.
+
+## 6. Day/night cycle
+
+- State: `t ∈ [0,1)` (t=0 = midnight), default period **90 s**, keys `[` / `]` to change
+  speed, `Space` pauses time. Displayed as HH:MM in the HUD.
+- Sun elevation `e(t) = sin(2π(t − 0.25))` → sunrise t≈0.25 (06:00), noon t=0.5, sunset
+  t≈0.75; sun light direction from elevation/azimuth (az ≈ 35° for long readable shadows).
+- `daylight = smoothstep(−0.08, 0.15, e)`, `nightF = smoothstep(0.06, −0.12, e)`.
+- Sky: big back-side sphere with a gradient shader — zenith→horizon colours lerped
+  day↔night, plus an orange band mixed in while the sun is near the horizon (dusk/dawn).
+  Stars: ~1500 `Points` on the upper dome, opacity = nightF. Moon: emissive sphere at the
+  anti-sun position.
+- Lights: sun `DirectionalLight` (intensity ∝ daylight, warm at low elevation) with the
+  only shadow map; cool moon directional at night; hemisphere light for ambient fill;
+  IBL (`RoomEnvironment` PMREM) with `scene.environmentIntensity` scaled by daylight.
+- Fog colour tracks the horizon colour so the city fades into the sky at every hour.
+
+## 7. Photorealism pipeline (in order)
+
+1. PBR everywhere: gear metals (brass/steel/copper/iron, metalness ≈ 0.85), painted enamel
+   accents for shops, rough asphalt ground with a subtle procedural canvas texture.
+2. IBL from `RoomEnvironment` → believable metal response without HDR downloads.
+3. ACES filmic tone mapping + sRGB output; exposure ~1.1.
+4. Sun shadow map 2048, PCFSoft, tight ortho frustum (±55) for crisp penumbrae.
+5. Fog (linear, near 60 / far 220) for aerial depth.
+6. `UnrealBloomPass` on the composer: threshold 0.85, strength 0.25 day → 1.0 night.
+
+## 8. Controls & UI
+
+- OrbitControls: drag orbit, scroll zoom (damped, clamped 12–160 m, no going under ground).
+- Keys: `Space` pause/resume time · `[`/`]` cycle speed · `1` overview · `2` street level
+  · `3` top-down.
+- HUD (top-left, glassmorphism): title **GEAR CITY**, live clock + day/night icon, speed
+  buttons; bottom-right: control hints. WebGL-failure fallback message.
+
+## 9. Performance budget
+
+| Metric | Budget | How |
+|--------|--------|-----|
+| Draw calls | < ~450 | people instanced (4 calls), shared materials, no per-frame geometry rebuilds |
+| Triangles | < ~300 k | gear extrusions ≈ 1–2 k tris each, ~40 gears; simple boxes/capsules for props |
+| Lights | 1 shadow + ≤ 16 point | lamps are the only point lights; everything else emissive+bloom |
+| Frame | 60 fps desktop | pixelRatio capped at 2, single 2048 shadow map |
+
+## 10. Milestones
+
+- [ ] M1 — Scaffold: renderer, camera, controls, sky dome, sun cycle, ground + roads (runnable day/night scene)
+- [ ] M2 — Gears: procedural gear geometry, L1/L2 meshing rings, clock tower stack, correct rolling motion
+- [ ] M3 — Motion: L1 walkways + stalls ride the gears; belt conveyor (lateral); rack-and-pinion lifts (vertical)
+- [ ] M4 — City life: shops with signs, people (instanced), cars under the canopy, tram loop
+- [ ] M5 — Nightlife: neon emissive signs, street lamps, headlights, stars, moon, night lighting schedule
+- [ ] M6 — Photorealism: IBL environment, ACES/bloom/fog tuning, final camera presets & HUD polish
