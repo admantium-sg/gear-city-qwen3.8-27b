@@ -60,19 +60,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// IBL: procedural room environment -> believable metal response, no HDR download
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-// composer: render pass + bloom (strength follows the night factor)
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 0.85);
-composer.addPass(bloom);
-
-// hook into the existing per-frame env update & resize
-function setBloom(nf) { bloom.strength = 0.25 + nf * 0.75; } // day 0.25 -> night 1.0
-
 // ============================ config & state ============================
 const DAY_PERIOD = 90;            // seconds per full day at 1x
 let dayT = 0.32;                  // 0 = midnight, start ~07:41 morning
@@ -111,6 +98,21 @@ controls.dampingFactor = 0.06;
 controls.minDistance = 12;
 controls.maxDistance = 160;
 controls.maxPolarAngle = 1.45;
+
+// ============================ M6: IBL environment + bloom composer ============================
+// (needs renderer + scene + camera, so it lives after they are created)
+// IBL: procedural room environment -> believable metal response, no HDR download
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// composer: render pass + bloom (strength follows the night factor)
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 0.85);
+composer.addPass(bloom);
+
+// hook into the existing per-frame env update & resize
+function setBloom(nf) { bloom.strength = 0.25 + nf * 0.75; } // day 0.25 -> night 1.0
 
 // ============================ sky, stars, sun & moon ============================
 const skyUniforms = {
@@ -160,8 +162,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 10, far: 260 });
+sun.shadow.camera.updateProjectionMatrix(); // ortho frustum changed -> reproject
 sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.8;
+sun.shadow.normalBias = 0.05; // ~1 shadow texel (55*2/2048) keeps contact shadows attached
 scene.add(sun, sun.target);
 const moonLight = new THREE.DirectionalLight(0x8fa8ff, 0);
 scene.add(moonLight, moonLight.target);
@@ -325,6 +328,8 @@ function flatDisc(rIn, rOut, y, mat) {
 
 // --- L1 walkway ring + market stalls (parented to the platform gears) ---
 flatDisc(7.6, 13.4, 7.05, new THREE.MeshStandardMaterial({ color: 0x6b5a3e, roughness: 0.9 }));
+// L2 sky-ring walkway (y=14) — the sky-ring walkers of §5.1 stand on it
+flatDisc(6.0, 18.0, 14.0, new THREE.MeshStandardMaterial({ color: 0x5d6068, roughness: 0.85 }));
 
 const stallWood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.8 });
 const awningMats = [0xd94f4f, 0x3f7fd1, 0x4fae62, 0xd1a23f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
@@ -440,7 +445,7 @@ function liftY(phase) {
 
 function updateMotion(t, dt) {
   // belt: slide the tooth pattern by shifting instance offsets along x
-  const off = (BELT_SPEED * t) % (2 * BELT_SPAN / TOOTH_N); // one pitch = span/TOOTH_N*... keep simple
+  const off = (BELT_SPEED * t) % (BELT_SPAN / TOOTH_N); // one tooth pitch
   const d = new THREE.Object3D();
   for (let i = 0; i < TOOTH_N; i++) {
     let x = -BELT_SPAN / 2 + (i * BELT_SPAN) / TOOTH_N + off;
@@ -547,8 +552,8 @@ function updatePeople(t) {
   people.forEach((p, idx) => {
     let px, py, pz, face;
     if (p.ride) {
-      // parented to L1 platform gear i: local offset rotates with the gear
-      const g = gears[2 * p.gearIdx[p.i]].m;
+      // parented to an L1 platform gear (the even-indexed entries of `gears`, like the stalls)
+      const g = gears[p.gearIdx[p.i]].m;
       const la = p.a0 + t * 0.3; // walk in place on the rotating platform
       px = Math.cos(la) * 3.5; pz = Math.sin(la) * 3.5; py = 0.5;
       _pv.set(px, py, pz).applyMatrix4(g.matrixWorld);
