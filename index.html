@@ -610,6 +610,37 @@ function updateVehicles(t) {
   tram.rotation.y = -ta + Math.PI / 2;
 }
 
+// ============================ M5: street lamps & night lighting ============================
+const LAMP_N = 12; // D=31.5 every 30° per spec
+const lampLights = [];
+for (let i = 0; i < LAMP_N; i++) {
+  const a = (i / LAMP_N) * Math.PI * 2 + 0.08;
+  const x = Math.cos(a) * 31.5, z = Math.sin(a) * 31.5;
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.6, 8), ironM);
+  pole.position.y = 2.3; pole.castShadow = true; g.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.1), ironM);
+  arm.position.set(-0.55, 4.5, 0); g.add(arm);
+
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffdf9e, emissiveIntensity: 0 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), headMat);
+  head.position.set(-1.1, 4.45, 0); g.add(head);
+
+  // real PointLight fades in after dusk — no shadows (cheap)
+  const pl = new THREE.PointLight(0xffd9a0, 0, 26, 2);
+  pl.position.set(-1.1, 4.3, 0); g.add(pl);
+  lampLights.push({ headMat, pl });
+}
+
+// M5 hook: called from updateEnvironment with nightF
+function updateNightlights(nf) {
+  for (const L of lampLights) {
+    L.headMat.emissiveIntensity = nf * 2.4;
+    L.pl.intensity = nf * 14; // visible pool of light on the sidewalk
+  }
+}
+
 // ============================ HUD & input ============================
 const clockEl = document.getElementById('clock');
 const speedsEl = document.getElementById('speeds');
@@ -682,6 +713,7 @@ function updateEnvironment() {
   // nightlife: shop windows & neon signs ramp with nightfall; car headlights on at night
   for (const s of shops) { s.winMat.emissiveIntensity = nf * 1.6; s.signMat.emissiveIntensity = 0.15 + nf * 2.05; }
   for (const c of cars) c.hlMat.emissiveIntensity = nf * 3;
+  updateNightlights(nf);
 
   // clock
   const hours = dayT * 24, hh = Math.floor(hours), mm = Math.floor((hours % 1) * 60);
