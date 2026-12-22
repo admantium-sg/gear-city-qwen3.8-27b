@@ -186,7 +186,7 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-6 Shooting stars — occasional bright streaks across the night sky.
 - [x] NF-7 Zeppelins — three airships circle the city at altitude with blinking nav lights.
 - [x] NF-8 Gear-birds — a flock of dart gliders circling between the two gear rings.
-- [ ] NF-9 Ground fog — drifting translucent fog banks along the streets, denser at night.
+- [x] NF-9 Ground fog — drifting translucent fog banks along the streets, denser at night.
 - [ ] NF-10 Clock-tower fountain — a water spray ring around the tower base.
 - [ ] NF-11 Tram passengers — figures ride inside the tram cars, visible through the glass.
 - [ ] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
