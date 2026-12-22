@@ -760,6 +760,18 @@ addEventListener('keydown', (ev) => {
 });
 syncOrbitUI();
 
+// ============================ NF-2: screenshot ======================================
+const shotBtn = document.createElement('button');
+shotBtn.textContent = 'png';
+speedsEl.appendChild(shotBtn);
+shotBtn.onclick = () => {
+  composer.render(); // fresh frame in the drawing buffer, captured synchronously
+  const a = document.createElement('a');
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.download = `gear-city-${Date.now()}.png`;
+  a.click();
+};
+
 // ============================ animate ============================
 const clock = new THREE.Clock();
 function tick() {
