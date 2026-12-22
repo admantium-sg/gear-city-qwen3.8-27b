@@ -178,7 +178,7 @@ leg L, leg R) with per-frame matrix updates — 50 people cost 4 draw calls.
 
 Twenty excitement upgrades beyond M6, each a small self-contained addition to `index.html` (procedural only). Checked = implemented.
 
-- [ ] NF-1 Cinematic auto-orbit — `o` / HUD button toggles a slow cinematic orbit of the camera.
+- [x] NF-1 Cinematic auto-orbit — `o` / HUD button toggles a slow cinematic orbit of the camera.
 - [ ] NF-2 Screenshot — HUD button saves the current frame as a PNG download.
 - [ ] NF-3 Weather — `w` / HUD button cycles clear → rain → snow; instanced falling precipitation.
 - [ ] NF-4 Rooftop steam — soft sprite puffs rise and fade from shop rooftops.

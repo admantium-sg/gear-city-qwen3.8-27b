@@ -38,7 +38,7 @@
   <div id="clock">--:--</div>
   <div class="row" id="speeds"></div>
 </div>
-<div id="hint">drag orbit · scroll zoom · space pause · [ ] speed · 1/2/3 cameras</div>
+<div id="hint">drag orbit · scroll zoom · space pause · [ ] speed · 1/2/3 cameras · o orbit</div>
 <div id="nogl"><div>WebGL is not available in this browser.</div></div>
 
 <script type="importmap">
@@ -746,6 +746,19 @@ function updateEnvironment() {
   const hours = dayT * 24, hh = Math.floor(hours), mm = Math.floor((hours % 1) * 60);
   clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${dl > nf ? '☀' : '☾'}`;
 }
+
+// ============================ NF-1: cinematic auto-orbit ============================
+let autoOrbit = false;
+const orbitBtn = document.createElement('button');
+orbitBtn.textContent = 'orbit';
+speedsEl.appendChild(orbitBtn);
+function syncOrbitUI() { controls.autoRotate = autoOrbit; orbitBtn.classList.toggle('on', autoOrbit); }
+orbitBtn.onclick = () => { autoOrbit = !autoOrbit; syncOrbitUI(); };
+controls.autoRotateSpeed = 0.5;
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'o') { autoOrbit = !autoOrbit; syncOrbitUI(); }
+});
+syncOrbitUI();
 
 // ============================ animate ============================
 const clock = new THREE.Clock();
