@@ -394,6 +394,7 @@ scene.add(rider);
 
 // --- four rack-and-pinion lift towers at radius 38 (NE/NW/SE/SW) ---
 const LIFT_R = 38, LIFT_Y0 = 0, LIFT_Y1 = 16;
+const doorGeo = new THREE.BoxGeometry(0.12, 0.7, 2.4);
 const lifts = [];
 for (let k = 0; k < 4; k++) {
   const a = Math.PI / 4 + (k * Math.PI) / 2; // NE, SE, SW, NW
@@ -423,13 +424,17 @@ for (let k = 0; k < 4; k++) {
   const plat = new THREE.Group();
   const floor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.25, 2.4), steel); floor.position.y = 0.12; floor.castShadow = true;
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xc9a24b, roughness: 0.6, metalness: 0.7 });
-  for (const [x, z] of [[-1.05, 0], [1.05, 0], [0, -1.15], [0, 1.15]]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(x ? 0.12 : 2.2, 0.7, x ? 2.4 : 0.12), wallMat);
+  for (const [x, z] of [[0, -1.15], [0, 1.15]]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 0.12), wallMat);
     w.position.set(x, 0.6, z); plat.add(w);
   }
+  // NF-14: side walls are sliding doors that open while dwelling at a floor
+  const doors = [new THREE.Mesh(doorGeo, wallMat), new THREE.Mesh(doorGeo, wallMat)];
+  doors[0].position.set(-1.05, 0.6, 0); doors[1].position.set(1.05, 0.6, 0);
+  for (const dr of doors) plat.add(dr);
   plat.add(floor); grp.add(plat);
 
-  lifts.push({ grp, plat, pin, rackTeeth, phase: k * 0.25 }); // stagger the four shuttles
+  lifts.push({ grp, plat, pin, rackTeeth, phase: k * 0.25, doors, doorO: 0 }); // stagger the four shuttles
 }
 
 function liftY(phase) {
@@ -464,6 +469,12 @@ function updateMotion(t, dt) {
   for (const L of lifts) {
     const y = liftY(L.phase + t * 0.05); // full cycle ≈ 20 s at 1x
     L.plat.position.y = y;
+    // NF-14: doors slide apart during the dwell windows (u: 0–0.1, 0.3–0.4, 0.6–0.7)
+    const u = (((L.phase + t * 0.05) % 1) + 1) % 1;
+    const target = u <= 0.08 || (u >= 0.32 && u <= 0.38) || (u >= 0.62 && u <= 0.68) ? 1 : 0;
+    L.doorO += (target - L.doorO) * Math.min(1, (paused ? 0 : dt) * 4);
+    L.doors[0].position.x = -(1.05 + L.doorO * 0.9);
+    L.doors[1].position.x = 1.05 + L.doorO * 0.9;
     L.pin.rotation.z = -y / 1.6; // roll without slip on the rack (R=1.6)
     const shift = y % 0.6; // one rack tooth every 0.6 m — decorative
     for (let i = 0; i < 40; i++) {
