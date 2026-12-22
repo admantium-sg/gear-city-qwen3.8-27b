@@ -707,6 +707,7 @@ function updateEnvironment() {
   const e = Math.sin(2 * Math.PI * (dayT - 0.25));   // sun elevation -1..1 (t=0 midnight)
   const dl = daylightFactor(e), nf = nightFactor(e);
   const duskF = THREE.MathUtils.clamp(1 - Math.abs(e) / 0.25, 0, 1);
+  nightF = nf;
 
   // sun position
   const el = Math.asin(THREE.MathUtils.clamp(e * 0.88, -1, 1)), az = THREE.MathUtils.degToRad(35);
@@ -865,6 +866,61 @@ function updateSteam(dt) {
   }
 }
 
+// ============================ NF-5: night fireworks ============================
+// additive particle bursts over the city after dark; vertexColors + AdditiveBlending
+// means a particle fading to black is invisible, so no per-particle alpha is needed
+let nightF = 0; // set by updateEnvironment
+const FW_N = 600, FW_BURST = 45;
+const fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3);
+fwPos.fill(-999);
+const fwParts = Array.from({ length: FW_N }, () => ({ alive: false }));
+let fwCursor = 0;
+const fwGeo = new THREE.BufferGeometry();
+fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3).setUsage(THREE.DynamicDrawUsage));
+fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3).setUsage(THREE.DynamicDrawUsage));
+const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+fwPts.frustumCulled = false;
+scene.add(fwPts);
+
+function fireBurst() {
+  const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 18;
+  const cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = 16 + Math.random() * 12;
+  const hue = Math.random(), c = new THREE.Color();
+  for (let n = 0; n < FW_BURST; n++) {
+    const i = fwCursor; fwCursor = (fwCursor + 1) % FW_N;
+    const p = fwParts[i];
+    const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    const sp = 2.5 + Math.random() * 4;
+    p.x = cx; p.y = cy; p.z = cz;
+    p.vx = Math.sin(ph) * Math.cos(th) * sp;
+    p.vy = Math.cos(ph) * sp + 2;
+    p.vz = Math.sin(ph) * Math.sin(th) * sp;
+    p.life = p.ttl = 0.9 + Math.random() * 0.5;
+    c.setHSL(hue, 1, 0.6 + Math.random() * 0.3);
+    p.cr = c.r; p.cg = c.g; p.cb = c.b;
+    p.alive = true;
+  }
+}
+
+function updateFireworks(dt) {
+  if (dt <= 0) return;
+  if (nightF > 0.6 && Math.random() < dt * 0.9) fireBurst(); // ~1 burst/s at full night
+  for (let i = 0; i < FW_N; i++) {
+    const p = fwParts[i];
+    if (!p.alive) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.alive = false; fwCol[i * 3] = fwCol[i * 3 + 1] = fwCol[i * 3 + 2] = 0; continue; }
+    const drag = Math.max(0, 1 - 1.1 * dt);
+    p.vx *= drag; p.vy = p.vy * drag - 5 * dt; p.vz *= drag;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const k = Math.pow(p.life / p.ttl, 1.6); // fade to black
+    fwPos[i * 3] = p.x; fwPos[i * 3 + 1] = p.y; fwPos[i * 3 + 2] = p.z;
+    fwCol[i * 3] = p.cr * k; fwCol[i * 3 + 1] = p.cg * k; fwCol[i * 3 + 2] = p.cb * k;
+  }
+  fwGeo.attributes.position.needsUpdate = true;
+  fwGeo.attributes.color.needsUpdate = true;
+}
+
 // ============================ animate ============================
 const clock = new THREE.Clock();
 function tick() {
@@ -880,6 +936,7 @@ function tick() {
   updateVehicles(worldT);
   updateWeather(worldT, paused ? 0 : dt);
   updateSteam(paused ? 0 : dt);
+  updateFireworks(paused ? 0 : dt);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
