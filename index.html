@@ -1059,6 +1059,50 @@ function updateFog(worldT) {
   }
 }
 
+// ============================ NF-10: clock-tower fountain ============================
+// a water spray ring around the tower base; same additive pool trick as NF-5
+const FNT_N = 300;
+const fntPos = new Float32Array(FNT_N * 3), fntCol = new Float32Array(FNT_N * 3);
+fntPos.fill(-999);
+const fntParts = Array.from({ length: FNT_N }, () => ({ alive: false }));
+let fntCursor = 0;
+const fntGeo = new THREE.BufferGeometry();
+fntGeo.setAttribute('position', new THREE.BufferAttribute(fntPos, 3).setUsage(THREE.DynamicDrawUsage));
+fntGeo.setAttribute('color', new THREE.BufferAttribute(fntCol, 3).setUsage(THREE.DynamicDrawUsage));
+const fntPts = new THREE.Points(fntGeo, new THREE.PointsMaterial({ size: 0.18, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+fntPts.frustumCulled = false;
+scene.add(fntPts);
+
+function updateFountain(dt) {
+  if (dt <= 0) return;
+  for (let n = 0; n < 4; n++) { // continuous spray, ~240/s at 60 fps
+    const i = fntCursor; fntCursor = (fntCursor + 1) % FNT_N;
+    const p = fntParts[i];
+    const a = Math.random() * Math.PI * 2;
+    p.x = Math.cos(a) * 0.5; p.y = 0.15; p.z = Math.sin(a) * 0.5;
+    const sp = 2.4 + Math.random();
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp;
+    p.vy = 3 + Math.random() * 1.2;
+    p.life = p.ttl = 0.9 + Math.random() * 0.3;
+    const v = 0.85 + Math.random() * 0.15; // pale aqua with slight variance
+    p.cr = 0.62 * v; p.cg = 0.83 * v; p.cb = 0.91 * v;
+    p.alive = true;
+  }
+  for (let i = 0; i < FNT_N; i++) {
+    const p = fntParts[i];
+    if (!p.alive) continue;
+    p.life -= dt;
+    if (p.life <= 0 || p.y < 0.02) { p.alive = false; fntCol[i * 3] = fntCol[i * 3 + 1] = fntCol[i * 3 + 2] = 0; continue; }
+    p.vy -= 7 * dt; // gravity
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const k = Math.pow(p.life / p.ttl, 1.2);
+    fntPos[i * 3] = p.x; fntPos[i * 3 + 1] = p.y; fntPos[i * 3 + 2] = p.z;
+    fntCol[i * 3] = p.cr * k; fntCol[i * 3 + 1] = p.cg * k; fntCol[i * 3 + 2] = p.cb * k;
+  }
+  fntGeo.attributes.position.needsUpdate = true;
+  fntGeo.attributes.color.needsUpdate = true;
+}
+
 // ============================ animate ============================
 const clock = new THREE.Clock();
 function tick() {
@@ -1079,6 +1123,7 @@ function tick() {
   updateZeppelins(worldT);
   updateBirds(worldT);
   updateFog(worldT);
+  updateFountain(paused ? 0 : dt);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
