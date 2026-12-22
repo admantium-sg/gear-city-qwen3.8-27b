@@ -181,7 +181,7 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-1 Cinematic auto-orbit — `o` / HUD button toggles a slow cinematic orbit of the camera.
 - [x] NF-2 Screenshot — HUD button saves the current frame as a PNG download.
 - [x] NF-3 Weather — `w` / HUD button cycles clear → rain → snow; instanced falling precipitation.
-- [ ] NF-4 Rooftop steam — soft sprite puffs rise and fade from shop rooftops.
+- [x] NF-4 Rooftop steam — soft sprite puffs rise and fade from shop rooftops.
 - [ ] NF-5 Night fireworks — random additive particle bursts over the city after dark.
 - [ ] NF-6 Shooting stars — occasional bright streaks across the night sky.
 - [ ] NF-7 Zeppelins — three airships circle the city at altitude with blinking nav lights.
