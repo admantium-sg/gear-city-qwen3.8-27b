@@ -960,6 +960,49 @@ function updateShootingStars(dt) {
   }
 }
 
+// ============================ NF-7: zeppelins ============================
+// three airships circle the city at altitude with blinking nav lights;
+// position is a pure function of worldT so pause and speed multipliers apply for free
+const zepps = [];
+{
+  const bodyGeo = new THREE.SphereGeometry(1, 24, 16);
+  const finGeo = new THREE.BoxGeometry(0.5, 1.4, 1.6);
+  const gondolaGeo = new THREE.BoxGeometry(1.2, 0.7, 2.2);
+  const navGeo = new THREE.SphereGeometry(0.18, 12, 8);
+  const bodyMats = [0x8a6d3b, 0x5b7c8a, 0x7a4a3a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.25 }));
+  const gondolaMat = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.8 });
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(bodyGeo, bodyMats[i]);
+    body.scale.set(1.3, 1.3, 3.4);
+    g.add(body);
+    const fin = new THREE.Mesh(finGeo, bodyMats[i]);
+    fin.position.set(0, 0.7, -2.6);
+    g.add(fin);
+    const gondola = new THREE.Mesh(gondolaGeo, gondolaMat);
+    gondola.position.set(0, -1.1, 0.4);
+    g.add(gondola);
+    const navs = [0xff5544, 0xfff2cc].map((c, k) => {
+      const s = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: c }));
+      s.position.set(k === 0 ? -1.6 : 1.6, 0, 1.2);
+      g.add(s);
+      return { s, phase: k * Math.PI };
+    });
+    scene.add(g);
+    zepps.push({ g, r: 26 + i * 4, y: 16 + i * 3, speed: 0.05 + i * 0.015, phase: (i / 3) * Math.PI * 2, navs });
+  }
+}
+const _zp = new THREE.Vector3();
+function updateZeppelins(worldT) {
+  for (const z of zepps) {
+    const a = z.phase + worldT * z.speed;
+    z.g.position.set(Math.cos(a) * z.r, z.y, Math.sin(a) * z.r);
+    _zp.set(Math.cos(a + 0.05) * z.r, z.y, Math.sin(a + 0.05) * z.r);
+    z.g.lookAt(_zp);
+    for (const n of z.navs) n.s.visible = Math.sin(worldT * 5 + n.phase) > 0;
+  }
+}
+
 // ============================ animate ============================
 const clock = new THREE.Clock();
 function tick() {
@@ -977,6 +1020,7 @@ function tick() {
   updateSteam(paused ? 0 : dt);
   updateFireworks(paused ? 0 : dt);
   updateShootingStars(paused ? 0 : dt);
+  updateZeppelins(worldT);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
