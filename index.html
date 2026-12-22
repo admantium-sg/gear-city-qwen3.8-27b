@@ -613,11 +613,11 @@ for (let i = 0; i < CARS; i++) {
 const tram = new THREE.Group();
 {
   const tMat = new THREE.MeshStandardMaterial({ color: 0x2e6fb8, roughness: 0.35, metalness: 0.4 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe4ff, roughness: 0.1, metalness: 0.9, envMapIntensity: 2 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe4ff, roughness: 0.1, metalness: 0.9, envMapIntensity: 2, transparent: true, opacity: 0.35, depthWrite: false });
   for (let s = 0; s < 3; s++) {
     const car = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.4, 2.6), tMat); body.position.y = 1.5; body.castShadow = true; car.add(body);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.1, 2.7), glassMat); glass.position.set(0, 1.9, 0); car.add(glass);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.1, 3.2), glassMat); glass.position.set(0, 1.9, 0); car.add(glass);
     tram.add(car); tram.children[s].position.x = s * 5.8;
   }
 }
@@ -1101,6 +1101,26 @@ function updateFountain(dt) {
   }
   fntGeo.attributes.position.needsUpdate = true;
   fntGeo.attributes.color.needsUpdate = true;
+}
+
+// ============================ NF-11: tram passengers ============================
+// figures ride inside the tram cars, visible through the glass
+{
+  const seatGeo = new THREE.CapsuleGeometry(0.2, 0.45, 3, 8);
+  const headGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const coatMats = [0x8d5a3a, 0x4a6b8a, 0x7a7a4a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xd9b38c, roughness: 0.6 });
+  tram.children.forEach((car, s) => {
+    for (let k = 0; k < 4; k++) {
+      const side = k % 2 ? 1 : -1, x = k < 2 ? -1.5 : 1.5;
+      const body = new THREE.Mesh(seatGeo, coatMats[(s + k) % 3]);
+      body.position.set(x, 1.7, side * 1.35);
+      car.add(body);
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(x, 2.25, side * 1.35);
+      car.add(head);
+    }
+  });
 }
 
 // ============================ animate ============================
