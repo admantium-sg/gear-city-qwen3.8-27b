@@ -188,7 +188,7 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-8 Gear-birds — a flock of dart gliders circling between the two gear rings.
 - [x] NF-9 Ground fog — drifting translucent fog banks along the streets, denser at night.
 - [x] NF-10 Clock-tower fountain — a water spray ring around the tower base.
-- [ ] NF-11 Tram passengers — figures ride inside the tram cars, visible through the glass.
+- [x] NF-11 Tram passengers — figures ride inside the tram cars, visible through the glass.
 - [ ] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
 - [ ] NF-13 Tram night lighting — headlight glow on the lead car; windows light up at night.
 - [ ] NF-14 Lift doors — shuttle side walls slide open while it dwells at a floor.
