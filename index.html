@@ -921,6 +921,45 @@ function updateFireworks(dt) {
   fwGeo.attributes.color.needsUpdate = true;
 }
 
+// ============================ NF-6: shooting stars ============================
+// occasional bright streaks across the night sky; one Line per slot with a
+// head + tail vertex, additive material so opacity can fade per slot
+const ssParts = [];
+for (let i = 0; i < 4; i++) {
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const mat = new THREE.LineBasicMaterial({ color: 0xbfd9ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const line = new THREE.Line(geo, mat);
+  line.frustumCulled = false;
+  scene.add(line);
+  ssParts.push({ line, mat, alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), tail: new THREE.Vector3(), life: 0, ttl: 1 });
+}
+function updateShootingStars(dt) {
+  if (dt <= 0) return;
+  if (nightF > 0.6 && Math.random() < dt * 0.15) { // ~1 streak / 7 s at full night
+    const p = ssParts.find(s => !s.alive);
+    if (p) {
+      const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 30;
+      p.pos.set(Math.cos(a) * r, 25 + Math.random() * 25, Math.sin(a) * r);
+      // horizontal tangent direction with a slight downward tilt
+      p.vel.set(-Math.sin(a), -0.12, Math.cos(a)).normalize().multiplyScalar(90);
+      p.life = p.ttl = 0.6 + Math.random() * 0.4;
+      p.alive = true;
+    }
+  }
+  for (const p of ssParts) {
+    if (!p.alive) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.alive = false; p.mat.opacity = 0; continue; }
+    p.pos.addScaledVector(p.vel, dt);
+    p.tail.copy(p.pos).addScaledVector(p.vel, -12 / 90); // 12-unit tail behind the head
+    const arr = p.line.geometry.attributes.position.array;
+    arr[0] = p.pos.x; arr[1] = p.pos.y; arr[2] = p.pos.z;
+    arr[3] = p.tail.x; arr[4] = p.tail.y; arr[5] = p.tail.z;
+    p.line.geometry.attributes.position.needsUpdate = true;
+    p.mat.opacity = Math.sin(Math.PI * (p.life / p.ttl)) * 0.9;
+  }
+}
+
 // ============================ animate ============================
 const clock = new THREE.Clock();
 function tick() {
@@ -937,6 +976,7 @@ function tick() {
   updateWeather(worldT, paused ? 0 : dt);
   updateSteam(paused ? 0 : dt);
   updateFireworks(paused ? 0 : dt);
+  updateShootingStars(paused ? 0 : dt);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
