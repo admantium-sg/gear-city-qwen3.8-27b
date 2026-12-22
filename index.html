@@ -434,7 +434,15 @@ for (let k = 0; k < 4; k++) {
   for (const dr of doors) plat.add(dr);
   plat.add(floor); grp.add(plat);
 
-  lifts.push({ grp, plat, pin, rackTeeth, phase: k * 0.25, doors, doorO: 0 }); // stagger the four shuttles
+  // NF-15: per-floor indicator dots on the front rail, light as the shuttle approaches
+  const dots = [0, 7, 16].map(f => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, emissive: 0xffd24d, emissiveIntensity: 0.15 });
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), mat);
+    dot.position.set(0, f + 0.4, 1.32); grp.add(dot);
+    return { mat, f };
+  });
+
+  lifts.push({ grp, plat, pin, rackTeeth, phase: k * 0.25, doors, doorO: 0, dots }); // stagger the four shuttles
 }
 
 function liftY(phase) {
@@ -473,6 +481,10 @@ function updateMotion(t, dt) {
     const u = (((L.phase + t * 0.05) % 1) + 1) % 1;
     const target = u <= 0.08 || (u >= 0.32 && u <= 0.38) || (u >= 0.62 && u <= 0.68) ? 1 : 0;
     L.doorO += (target - L.doorO) * Math.min(1, (paused ? 0 : dt) * 4);
+    for (const D of L.dots) { // NF-15: dot glows as the platform nears its floor
+      const g = Math.max(0, 1 - Math.abs(y - D.f) / 3);
+      D.mat.emissiveIntensity = 0.15 + g * g * 2.2;
+    }
     L.doors[0].position.x = -(1.05 + L.doorO * 0.9);
     L.doors[1].position.x = 1.05 + L.doorO * 0.9;
     L.pin.rotation.z = -y / 1.6; // roll without slip on the rack (R=1.6)

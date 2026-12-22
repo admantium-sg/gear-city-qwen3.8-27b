@@ -192,7 +192,7 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
 - [x] NF-13 Tram night lighting — headlight glow on the lead car; windows light up at night.
 - [x] NF-14 Lift doors — shuttle side walls slide open while it dwells at a floor.
-- [ ] NF-15 Lift floor indicators — per-floor dots on each tower light as the shuttle approaches.
+- [x] NF-15 Lift floor indicators — per-floor dots on each tower light as the shuttle approaches.
 - [ ] NF-16 Neon flicker — random shop signs sputter and dim at night.
 - [ ] NF-17 Clock face glow — the clock face glows at night under a warm tower light.
 - [ ] NF-18 Belt cargo — crates ride the belt conveyor alongside the rider.
