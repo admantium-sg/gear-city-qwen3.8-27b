@@ -173,3 +173,28 @@ leg L, leg R) with per-frame matrix updates — 50 people cost 4 draw calls.
 - [x] M4 — City life: shops with signs, people (instanced), cars under the canopy, tram loop
 - [x] M5 — Nightlife: neon emissive signs, street lamps, headlights, stars, moon, night lighting schedule
 - [x] M6 — Photorealism: IBL environment, ACES/bloom/fog tuning, final camera presets & HUD polish
+
+## New Features
+
+Twenty excitement upgrades beyond M6, each a small self-contained addition to `index.html` (procedural only). Checked = implemented.
+
+- [ ] NF-1 Cinematic auto-orbit — `o` / HUD button toggles a slow cinematic orbit of the camera.
+- [ ] NF-2 Screenshot — HUD button saves the current frame as a PNG download.
+- [ ] NF-3 Weather — `w` / HUD button cycles clear → rain → snow; instanced falling precipitation.
+- [ ] NF-4 Rooftop steam — soft sprite puffs rise and fade from shop rooftops.
+- [ ] NF-5 Night fireworks — random additive particle bursts over the city after dark.
+- [ ] NF-6 Shooting stars — occasional bright streaks across the night sky.
+- [ ] NF-7 Zeppelins — three airships circle the city at altitude with blinking nav lights.
+- [ ] NF-8 Gear-birds — a flock of dart gliders circling between the two gear rings.
+- [ ] NF-9 Ground fog — drifting translucent fog banks along the streets, denser at night.
+- [ ] NF-10 Clock-tower fountain — a water spray ring around the tower base.
+- [ ] NF-11 Tram passengers — figures ride inside the tram cars, visible through the glass.
+- [ ] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
+- [ ] NF-13 Tram night lighting — headlight glow on the lead car; windows light up at night.
+- [ ] NF-14 Lift doors — shuttle side walls slide open while it dwells at a floor.
+- [ ] NF-15 Lift floor indicators — per-floor dots on each tower light as the shuttle approaches.
+- [ ] NF-16 Neon flicker — random shop signs sputter and dim at night.
+- [ ] NF-17 Clock face glow — the clock face glows at night under a warm tower light.
+- [ ] NF-18 Belt cargo — crates ride the belt conveyor alongside the rider.
+- [ ] NF-19 Gear inspector — hover any gear to read its N, R and spin rate in the HUD.
+- [ ] NF-20 Kick a gear — click a gear to give it a decaying speed impulse (stalls ride along).
