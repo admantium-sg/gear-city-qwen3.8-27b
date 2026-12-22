@@ -189,7 +189,7 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-9 Ground fog — drifting translucent fog banks along the streets, denser at night.
 - [x] NF-10 Clock-tower fountain — a water spray ring around the tower base.
 - [x] NF-11 Tram passengers — figures ride inside the tram cars, visible through the glass.
-- [ ] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
+- [x] NF-12 Car taillights & braking — red tail lights; cars randomly slow down and resume.
 - [ ] NF-13 Tram night lighting — headlight glow on the lead car; windows light up at night.
 - [ ] NF-14 Lift doors — shuttle side walls slide open while it dwells at a floor.
 - [ ] NF-15 Lift floor indicators — per-floor dots on each tower light as the shuttle approaches.
