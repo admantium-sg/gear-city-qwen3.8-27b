@@ -396,6 +396,17 @@ const rider = new THREE.Group();
 }
 scene.add(rider);
 
+// NF-18: crates ride the belt alongside the rider, wrapping across the span
+const CRATE_N = 5;
+const crateGeo = new THREE.BoxGeometry(0.7, 0.5, 0.7);
+const crateMat = new THREE.MeshStandardMaterial({ color: 0x9a6b32, roughness: 0.8 });
+const crates = [];
+for (let i = 0; i < CRATE_N; i++) {
+  const c = new THREE.Mesh(crateGeo, crateMat); c.castShadow = true; scene.add(c);
+  c.rotation.y = Math.random() * Math.PI; // assorted facing
+  crates.push({ m: c, off: (i / CRATE_N) * BELT_SPAN });
+}
+
 // --- four rack-and-pinion lift towers at radius 38 (NE/NW/SE/SW) ---
 const LIFT_R = 38, LIFT_Y0 = 0, LIFT_Y1 = 16;
 const doorGeo = new THREE.BoxGeometry(0.12, 0.7, 2.4);
@@ -476,6 +487,11 @@ function updateMotion(t, dt) {
   // rider rides the belt, ping-ponging across the span
   const rx = ((BELT_SPEED * t) % BELT_SPAN); // 0..96
   rider.position.set(-BELT_SPAN / 2 + (rx % BELT_SPAN), BELT_Y + 0.1, 0);
+  // NF-18: each crate is carried by the belt surface and wraps at the span ends
+  for (const c of crates) {
+    const cx = -BELT_SPAN / 2 + ((BELT_SPEED * t + c.off) % BELT_SPAN);
+    c.m.position.set(cx, BELT_Y + 0.34, 0);
+  }
 
   // lifts: platform height from schedule; pinion spin ∝ vertical speed; rack teeth shift
   for (const L of lifts) {
