@@ -257,7 +257,7 @@ function gearMesh(N, Rtip, h, width, mat) {
 }
 
 const gears = []; // { m, w } — spin in rad/s at 1x
-function addGear(mesh, omega, N, R) { const g = { m: mesh, w: omega, N, R }; mesh.userData.gear = g; gears.push(g); scene.add(mesh); return mesh; }
+function addGear(mesh, omega, N, R) { const g = { m: mesh, w: omega, N, R, a: 0, kv: 0 }; mesh.userData.gear = g; gears.push(g); scene.add(mesh); return mesh; }
 
 // L1 market ring: 8 platform gears on D=21, idlers between them (N ratio 40:20 -> 2x speed)
 const W1 = 0.045;
@@ -767,7 +767,7 @@ function liftVel(phase) { // dy/du of the shuttle at u — same segment table as
   return 0;
 }
 const inspectables = [];
-for (const g of gears) inspectables.push({ m: g.m, N: g.N, R: g.R, spin: () => g.w });
+for (const g of gears) { g.spin = () => g.w + g.kv; inspectables.push(g); } // gear entries are the inspectables
 for (const p of beltPinions) inspectables.push({ m: p.m, N: 30, R: 2, spin: () => p.w });
 for (const L of lifts) inspectables.push({ m: L.pin, N: 24, R: 1.6, spin: () => paused ? 0 : -liftVel(L.phase + worldT * 0.05) * 0.05 / 1.6 });
 const inspMeshes = inspectables.map(e => e.m);
@@ -783,6 +783,23 @@ function updateInspector() {
     inspectEl.textContent = `N=${e.N}   R=${e.R} m   ω=${w.toFixed(2)} rad/s (${(w * 60 / (2 * Math.PI)).toFixed(1)} rpm)`;
   }
 }
+
+// ============================ NF-20: kick a gear ============================
+// click (not drag) a gear to give it a decaying speed impulse; stalls ride along as children
+const KICK_V = 14, KICK_DECAY = 1.5; // rad/s impulse, ~1/1.5 s time constant
+const kickMeshes = gears.map(g => g.m);
+let _kdX = 0, _kdY = 0, _kdT = 0;
+renderer.domElement.addEventListener('pointerdown', (ev) => { _kdX = ev.clientX; _kdY = ev.clientY; _kdT = performance.now(); });
+renderer.domElement.addEventListener('pointerup', (ev) => {
+  if (Math.hypot(ev.clientX - _kdX, ev.clientY - _kdY) > 6 || performance.now() - _kdT > 400) return; // orbit drag, not a click
+  const ndc = new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  inspectRay.setFromCamera(ndc, camera);
+  const hit = inspectRay.intersectObjects(kickMeshes, false)[0];
+  if (!hit) return;
+  const g = inspByMesh.get(hit.object);
+  const w = g.w; // kick along the gear's own spin direction (random side when it is at rest)
+  g.kv += (Math.abs(w) > 1e-3 ? Math.sign(w) : Math.random() < 0.5 ? -1 : 1) * KICK_V;
+});
 
 // ============================ HUD & input ============================
 const clockEl = document.getElementById('clock');
@@ -1256,7 +1273,8 @@ function tick() {
     dayT = (dayT + (dt / DAY_PERIOD) * SPEEDS[speedIdx].mult) % 1;
     worldT += dt * SPEEDS[speedIdx].mult;
   }
-  for (const g of gears) g.m.rotation.y = g.w * worldT;
+  const sdt = paused ? 0 : dt * SPEEDS[speedIdx].mult;
+  for (const g of gears) { if (sdt > 0) { g.kv *= Math.exp(-KICK_DECAY * sdt); g.a += (g.w + g.kv) * sdt; } g.m.rotation.y = g.a; }
   updateMotion(worldT, dt);
   updatePeople(worldT);
   updateVehicles(worldT);
