@@ -30,7 +30,7 @@ between and beneath the gear layers. A full day/night cycle drives the lighting.
 ## 3. World layout (units ≈ metres, Y up)
 
 ```
-y=16 ── L2 sky ring: 12 equal gears R=6.2 N=36 on D=24, walkway ring + railings
+y=16 ── L2 sky ring: 12 equal gears R≈3.43 N=20 on D=24, walkway ring + railings
 y=7  ── L1 market ring: 8 platform gears R=6.5 N=40 on D=21, meshed with 8 idler gears
          R=3.25 N=20 on D≈13.8 (alternating spin directions), walkway + market stalls
 y=0  ── ground: base disc r=60; shop ring at D≈17; ring road D=26 (cars run under the
@@ -76,7 +76,7 @@ child from its parent — one pass, no physics.
 | Layer | Gears | Module check | Motion |
 |-------|-------|--------------|--------|
 | L1 market ring | 8× N=40 R=6.5 (D=21) + 8× N=20 R=3.25 idlers | 6.5/40 = 3.25/20 ✓ | platforms rotate slowly, stalls ride around the city |
-| L2 sky ring | 12× N=36 R=6.2 (D=24), neighbours mesh directly | even count closes the cycle ✓ | slow counter-rotating carousel |
+| L2 sky ring | 12× N=20 R≈3.43 (D=24), neighbours mesh directly | even count closes the cycle ✓ | slow counter-rotating carousel |
 | clock tower | coaxial stack N=30/21/14 on one shaft | rigid compound body | whole stack spins, clock hands show city time |
 | lift pinions | N=24 R=1.6 pinion per tower | rack pitch = π·m/2 tooth spacing ✓ | pinion spin ⇄ rack translation (vertical motion) |
 | conveyor pinions | N=30 R=2 at both belt ends | same module as belt teeth ✓ | pinion spin ⇄ belt slide (lateral motion) |
