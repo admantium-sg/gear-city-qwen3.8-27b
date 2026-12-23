@@ -306,7 +306,8 @@ const faceCv = document.createElement('canvas'); faceCv.width = faceCv.height = 
   }
 }
 const faceTex = new THREE.CanvasTexture(faceCv); faceTex.colorSpace = THREE.SRGBColorSpace;
-const face = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 }));
+// NF-17: the face doubles as an emissiveMap so it glows warm under the tower light at night
+const face = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ map: faceTex, emissiveMap: faceTex, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.7 }));
 face.rotation.x = -Math.PI / 2; face.position.y = 12.05; face.receiveShadow = true;
 scene.add(face);
 const clockHands = new THREE.Group(); clockHands.position.y = 12.08; scene.add(clockHands);
@@ -316,6 +317,9 @@ function handMesh(len, w) {
 }
 const hourHand = handMesh(1.2, 0.2), minHand = handMesh(1.8, 0.12);
 clockHands.add(hourHand, minHand);
+// NF-17: warm tower light above the face — fades in after dusk, no shadows (cheap)
+const towerLight = new THREE.PointLight(0xffd9a0, 0, 30, 2);
+towerLight.position.set(0, 15, 0); scene.add(towerLight);
 
 // ============================ M3: walkways, stalls, conveyor & lifts ============================
 const WALK = 0.5;
@@ -807,6 +811,8 @@ function updateEnvironment() {
   tramGlassMat.emissiveIntensity = nf * 0.9; // windows light up at night
   leadHeadMat.emissiveIntensity = nf * 2.5;
   leadLight.intensity = nf * 8;
+  face.material.emissiveIntensity = nf * 1.2; // NF-17: clock face glows at night
+  towerLight.intensity = nf * 10;
   updateNightlights(nf);
 
   // clock
