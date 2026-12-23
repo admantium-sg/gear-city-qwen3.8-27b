@@ -197,4 +197,4 @@ Twenty excitement upgrades beyond M6, each a small self-contained addition to `i
 - [x] NF-17 Clock face glow — the clock face glows at night under a warm tower light.
 - [x] NF-18 Belt cargo — crates ride the belt conveyor alongside the rider.
 - [x] NF-19 Gear inspector — hover any gear to read its N, R and spin rate in the HUD.
-- [ ] NF-20 Kick a gear — click a gear to give it a decaying speed impulse (stalls ride along).
+- [x] NF-20 Kick a gear — click a gear to give it a decaying speed impulse (stalls ride along).
