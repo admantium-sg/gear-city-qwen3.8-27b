@@ -1,10 +1,10 @@
 # Gear City - Qwen3.8-27B Challenge
 
-This repo contains a singlepage HTML app, rendered with local AI.
+This repo contains a single-page HTML app, rendered with local AI.
 
 ▶ Live Demo: [Open Gear City in your browser](https://admantium-sg.github.io/gear-city-qwen3.8-27b/)
 
-Picture TBD
+![Gear City](gear_city.png)
 
 Inspiration: [Gear City Reddit](https://www.reddit.com/r/LocalLLaMA/comments/1yfl493/qwen435b_is_insane/)
 
@@ -26,14 +26,15 @@ Inspiration: [Gear City Reddit](https://www.reddit.com/r/LocalLLaMA/comments/1yf
   ```c
   --n-gpu-layers all
   --flash-attn on
-  --ctx-size 40000
-  --cache-type-k q8_0
-  --cache-type-v q8_0
+  --ctx-size 48000
+  --cache-type-k q4_0
+  --cache-type-v q4_0
   --ubatch-size 512
   --cache-ram 1024
+  --chat-template-kwargs '{"reasoning": "true", "reasoning_effort":"low"}'
   ```
 
-- Tokens: Read `TBD`, Write `TBD`
+- Tokens: Read `150 tps`, Write `39 tps`
 - Harness: pi v1.10.0
 - Skill: ponytail — lazy senior dev mode, level: full
 - Skill: gh-pr — commit on a branch, push, open/update GitHub PR
@@ -52,3 +53,9 @@ Prompt 2:
 Prompt 3:
 
   > Check the source code for any bugs. Work incrementally: discover, verify, then put them in BUGS.md with name, description, and code lines. Then, read BUGS.md, and one by one, fix the bug, mark it completed in BUGS.md, and commit the source code changes (do not commit BUGS.md). Use the gh-pr skill to create a feature branch, commit, push, create a PR, review, merge, and check that the new release is there.
+
+## Limitations
+
+- 48K context led to frequent context compaction, requiring shepherding the agent to work in very small chunks (noticeable during first features, thinking about all features resulted in a never-ending loop)
+- During prompt 2, the pi harness repeatedly aborted with "truncated before completion" errors, which required an external loop to capture and continue the task completion, see ![auto-pi.sh](auto-pi.sh)
+- Final app displaces gears on the 2nd level of the city, they overlap each other, this bug could not be solved with the limited context window
