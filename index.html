@@ -542,7 +542,7 @@ for (let i = 0; i < SHOPS.length; i++) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), signMat);
   sign.position.set(0, 3.9, -1.55); grp.add(sign);
 
-  shops.push({ winMat, signMat, neon: new THREE.Color(neon) });
+  shops.push({ winMat, signMat, flick: 1, neon: new THREE.Color(neon) });
 }
 
 // --- people: four InstancedMesh (bodies, heads, leg L, leg R) ---
@@ -712,6 +712,22 @@ function updateNightlights(nf) {
   }
 }
 
+// ============================ NF-16: neon flicker ============================
+let flickShop = null, flickT = 0, flickGap = 2; // one sign sputters at a time
+function updateNeonFlicker(dt) {
+  for (const s of shops) s.flick = 1;
+  if (!dt) return;
+  if (flickT > 0) {
+    flickT -= dt;
+    flickShop.flick = 0.2 + 0.8 * Math.random(); // hard random dim per frame reads as a sputter
+    if (flickT <= 0) flickShop = null;
+  } else if (nightF > 0.3 && (flickGap -= dt) <= 0) {
+    flickShop = shops[(Math.random() * shops.length) | 0];
+    flickT = 0.3 + Math.random() * 0.7; // sputter for 0.3–1 s
+    flickGap = 1.5 + Math.random() * 2.5; // quiet stretch until the next episode starts
+  }
+}
+
 // ============================ HUD & input ============================
 const clockEl = document.getElementById('clock');
 const speedsEl = document.getElementById('speeds');
@@ -786,7 +802,7 @@ function updateEnvironment() {
   stars.material.opacity = nf * 0.9;
 
   // nightlife: shop windows & neon signs ramp with nightfall; car headlights on at night
-  for (const s of shops) { s.winMat.emissiveIntensity = nf * 1.6; s.signMat.emissiveIntensity = 0.15 + nf * 2.05; }
+  for (const s of shops) { s.winMat.emissiveIntensity = nf * 1.6; s.signMat.emissiveIntensity = (0.15 + nf * 2.05) * s.flick; }
   for (const c of cars) c.hlMat.emissiveIntensity = nf * 3;
   tramGlassMat.emissiveIntensity = nf * 0.9; // windows light up at night
   leadHeadMat.emissiveIntensity = nf * 2.5;
@@ -1194,6 +1210,7 @@ function tick() {
   updateBirds(worldT);
   updateFog(worldT);
   updateFountain(paused ? 0 : dt);
+  updateNeonFlicker(paused ? 0 : dt);
   const hours = dayT * 24;
   minHand.rotation.y = (hours % 1) * Math.PI * 2;
   hourHand.rotation.y = ((hours % 12) / 12) * Math.PI * 2;
