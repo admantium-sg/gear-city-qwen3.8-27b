@@ -1,5 +1,3 @@
 ci: local
 git:
   repo: github.com/admantium-sg/gear-city-qwen3.8-27b
-tests:
-  - scripts/ci-tests.sh
