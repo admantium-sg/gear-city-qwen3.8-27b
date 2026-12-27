@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# The checks of the repository: the single page app has to parse and every
-# local file it names has to exist. The gate of the repository is this script.
-set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+set -uo pipefail
 
-fail() { echo "FAIL: $*" >&2; exit 1; }
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 
-[ -s index.html ] || fail "index.html is missing"
+failed=0
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# The inline module script of the page has to parse as an ES module.
-awk '/<script type="module">/{f=1;next} /<\/script>/{f=0} f' index.html > "$tmp/app.mjs"
-[ -s "$tmp/app.mjs" ] || fail "the module script of index.html is empty"
-node --check "$tmp/app.mjs" || fail "the module script of index.html does not parse"
+[ -s index.html ] || { echo "FAIL: index.html is missing"; failed=1; }
 
-# The import map of the page has to be valid JSON, has to map three and every
-# local file it names has to exist.
-node <<'NODE' || fail "the import map or a reference of index.html is broken"
+awk '/<script type="module">/{f=1;next} /<\/script>/{f=0} f' index.html > "$tmp/app.mjs"
+[ -s "$tmp/app.mjs" ] || { echo "FAIL: the module script of index.html is empty"; failed=1; }
+node --check "$tmp/app.mjs" || { echo "FAIL: the module script of index.html does not parse"; failed=1; }
+
+node <<'NODE' || failed=1
 const fs = require("node:fs");
 const html = fs.readFileSync("index.html", "utf8");
 
@@ -49,7 +45,8 @@ for (const [, ref] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
 }
 NODE
 
-# The driver of the local model has to parse.
-bash -n auto-pi.sh || fail "auto-pi.sh does not parse"
+bash -n auto-pi.sh || { echo "FAIL: auto-pi.sh does not parse"; failed=1; }
 
-echo "OK: the page parses and its references resolve"
+[ "$failed" -eq 0 ] && echo "OK: the page parses and its references resolve"
+
+exit "$failed"
