@@ -1,4 +1,5 @@
 ci-gate: local
-git.repo: github.com/admantium-sg/gear-city-qwen3.8-27b
-test_scripts:
-  - scripts/test.sh
+git:
+  repo: github.com/admantium-sg/gear-city-qwen3.8-27b
+tests:
+  - scripts/ci-gate.sh
