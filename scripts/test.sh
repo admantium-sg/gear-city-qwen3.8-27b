@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The checks of the repository: the single page app has to parse and every
-# local file it names has to exist. The gate of the repository is this script.
+# local file it names has to exist. The ci-gate of the repository is this script.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
